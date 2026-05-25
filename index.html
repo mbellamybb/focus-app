@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Timer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222f;
+      --accent: #7c6af7;
+      --accent-light: #a89cf9;
+      --danger: #f76a6a;
+      --text: #e8e8f0;
+      --muted: #7a7a9a;
+      --radius: 14px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent-light);
+      margin-bottom: 32px;
+    }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 32px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+    }
+
+    /* ── Inputs ── */
+    .field {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1.5px solid transparent;
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.97rem;
+      padding: 12px 14px;
+      resize: none;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+      line-height: 1.5;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea::placeholder { color: var(--muted); }
+
+    /* ── Timer Presets ── */
+    .preset-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .presets {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .preset-btn {
+      background: var(--surface2);
+      border: 1.5px solid transparent;
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 500;
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .preset-btn:hover { border-color: var(--accent); color: var(--accent-light); }
+
+    .preset-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .custom-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .custom-row input[type="number"] {
+      width: 80px;
+      background: var(--surface2);
+      border: 1.5px solid transparent;
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.97rem;
+      padding: 8px 12px;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+
+    .custom-row input[type="number"]:focus { border-color: var(--accent); }
+    .custom-row span { font-size: 0.88rem; color: var(--muted); }
+
+    .custom-note {
+      min-height: 1.1rem;
+      margin: -18px 0 18px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .custom-note.warn {
+      color: #f7a96a;
+    }
+
+    /* ── Clock ── */
+    .clock-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 28px;
+    }
+
+    .ring-container {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      margin-bottom: 10px;
+    }
+
+    svg.ring {
+      transform: rotate(-90deg);
+      width: 180px;
+      height: 180px;
+    }
+
+    .ring-bg { fill: none; stroke: var(--surface2); stroke-width: 10; }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 502;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 0.5s linear, stroke 0.3s;
+    }
+
+    .ring-progress.warning { stroke: #f7a96a; }
+    .ring-progress.danger  { stroke: var(--danger); }
+
+    .clock-display {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .clock-time {
+      font-size: 2.6rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1;
+    }
+
+    .clock-status {
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 12px 28px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      flex: 1;
+    }
+
+    .btn-primary:hover { background: var(--accent-light); }
+
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--muted);
+    }
+
+    .btn-secondary:hover { color: var(--text); }
+
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* ── Finished overlay ── */
+    #finished-banner {
+      display: none;
+      margin-top: 20px;
+      background: linear-gradient(135deg, #1e2a1e, #1a2418);
+      border: 1.5px solid #4caf50;
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      text-align: center;
+    }
+
+    #finished-banner.show { display: block; }
+
+    #finished-banner .emoji { font-size: 2rem; margin-bottom: 6px; }
+    #finished-banner p { font-size: 0.9rem; color: #a5d6a7; }
+
+    /* ── Consequence reminder ── */
+    #consequence-reminder {
+      display: none;
+      margin-top: 16px;
+      background: linear-gradient(135deg, #2a1e1e, #241a1a);
+      border: 1.5px solid var(--danger);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+    }
+
+    #consequence-reminder.show { display: block; }
+
+    #consequence-reminder .remind-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--danger);
+      margin-bottom: 6px;
+    }
+
+    #consequence-reminder .remind-text {
+      font-size: 0.92rem;
+      color: #f8bbbb;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 420px) {
+      .card { padding: 24px 18px; }
+      .clock-time { font-size: 2.1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Focus Timer</h1>
+
+  <div class="card">
+
+    <!-- Goal -->
+    <div class="field">
+      <label for="goal">What do you want to achieve?</label>
+      <textarea id="goal" rows="2" placeholder="e.g. Finish the first draft of the proposal…"></textarea>
+    </div>
+
+    <!-- Consequence -->
+    <div class="field">
+      <label for="consequence">What happens if you don't finish?</label>
+      <textarea id="consequence" rows="2" placeholder="e.g. I'll have to work through lunch tomorrow…"></textarea>
+    </div>
+
+    <!-- Timer duration -->
+    <div class="preset-label">Set your timer</div>
+    <div class="presets">
+      <button class="preset-btn" data-mins="15">15 min</button>
+      <button class="preset-btn" data-mins="30">30 min</button>
+      <button class="preset-btn" data-mins="45">45 min</button>
+      <button class="preset-btn" data-mins="60">1 hour</button>
+    </div>
+    <div class="custom-row">
+      <input type="number" id="custom-mins" min="1" max="480" placeholder="–" />
+      <span>min custom</span>
+      <button class="preset-btn" id="custom-set-btn">Set</button>
+    </div>
+    <div class="custom-note" id="custom-note" aria-live="polite"></div>
+
+    <!-- Clock -->
+    <div class="clock-wrap">
+      <div class="ring-container">
+        <svg class="ring" viewBox="0 0 180 180">
+          <circle class="ring-bg" cx="90" cy="90" r="80" />
+          <circle class="ring-progress" id="ring" cx="90" cy="90" r="80" />
+        </svg>
+        <div class="clock-display">
+          <span class="clock-time" id="display">00:00</span>
+          <span class="clock-status" id="status-label">ready</span>
+          <span class="sr-only" id="timer-announcer" aria-live="polite" aria-atomic="true"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn btn-primary" id="start-btn" disabled>Start</button>
+      <button class="btn btn-secondary" id="reset-btn">Reset</button>
+    </div>
+
+    <!-- Consequence reminder (shown when running) -->
+    <div id="consequence-reminder">
+      <div class="remind-label">Remember — if you don't finish</div>
+      <div class="remind-text" id="remind-text"></div>
+    </div>
+
+    <!-- Finished banner -->
+    <div id="finished-banner">
+      <div class="emoji">🎉</div>
+      <p><strong>Time's up!</strong> Did you hit your goal?</p>
+    </div>
+
+  </div>
+
+  <script>
+    // SVG ring circumference used to map remaining time to dash offset.
+    const CIRCUMFERENCE = 2 * Math.PI * 80; // ≈ 502.65
+
+    let totalSeconds = 0;
+    let remainingSeconds = 0;
+    let timerInterval = null;
+    let running = false;
+
+    const display      = document.getElementById('display');
+    const statusLabel  = document.getElementById('status-label');
+    const ring         = document.getElementById('ring');
+    const startBtn     = document.getElementById('start-btn');
+    const resetBtn     = document.getElementById('reset-btn');
+    const presetBtns   = document.querySelectorAll('.preset-btn[data-mins]');
+    const customInput  = document.getElementById('custom-mins');
+    const customSetBtn = document.getElementById('custom-set-btn');
+    const finishedBanner    = document.getElementById('finished-banner');
+    const consequenceReminder = document.getElementById('consequence-reminder');
+    const remindText   = document.getElementById('remind-text');
+    const consequenceInput  = document.getElementById('consequence');
+    const timerAnnouncer = document.getElementById('timer-announcer');
+    const customNote = document.getElementById('custom-note');
+
+    ring.style.strokeDasharray  = CIRCUMFERENCE;
+    ring.style.strokeDashoffset = 0;
+
+    function announce(msg) {
+      timerAnnouncer.textContent = msg;
+    }
+
+    function setCustomNote(msg, warn = false) {
+      customNote.textContent = msg;
+      customNote.classList.toggle('warn', warn);
+    }
+
+    function fmt(secs) {
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function setDuration(mins) {
+      if (running) return;
+      // Reset timer state to the selected duration.
+      totalSeconds     = mins * 60;
+      remainingSeconds = totalSeconds;
+      display.textContent = fmt(remainingSeconds);
+      ring.style.strokeDashoffset = 0;
+      ring.classList.remove('warning','danger');
+      statusLabel.textContent = fmt(totalSeconds) + ' set';
+      startBtn.disabled = false;
+      finishedBanner.classList.remove('show');
+      consequenceReminder.classList.remove('show');
+      clearActivePreset();
+      announce(`Timer set for ${mins} minute${mins === 1 ? '' : 's'}.`);
+    }
+
+    function clearActivePreset() {
+      presetBtns.forEach(b => b.classList.remove('active'));
+      customSetBtn.classList.remove('active');
+    }
+
+    presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (running) return;
+        setCustomNote('');
+        clearActivePreset();
+        btn.classList.add('active');
+        setDuration(parseInt(btn.dataset.mins));
+      });
+    });
+
+    customSetBtn.addEventListener('click', () => {
+      const val = parseInt(customInput.value);
+      if (!val || val < 1) return;
+      const boundedVal = Math.min(val, 480);
+      if (boundedVal !== val) {
+        customInput.value = String(boundedVal);
+        setCustomNote('Maximum is 480 minutes. Set to 480.', true);
+      } else {
+        setCustomNote('Custom timer set.');
+      }
+      clearActivePreset();
+      customSetBtn.classList.add('active');
+      setDuration(boundedVal);
+    });
+
+    customInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') customSetBtn.click();
+    });
+
+    customInput.addEventListener('input', () => {
+      setCustomNote('');
+    });
+
+    startBtn.addEventListener('click', () => {
+      // Single button toggles start/pause/resume based on current state.
+      if (!running) {
+        startTimer();
+      } else {
+        pauseTimer();
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      clearInterval(timerInterval);
+      running = false;
+      remainingSeconds = totalSeconds;
+      display.textContent = fmt(remainingSeconds);
+      ring.style.strokeDashoffset = 0;
+      ring.classList.remove('warning','danger');
+      statusLabel.textContent = totalSeconds ? fmt(totalSeconds) + ' set' : 'ready';
+      startBtn.textContent = 'Start';
+      startBtn.disabled = totalSeconds === 0;
+      finishedBanner.classList.remove('show');
+      consequenceReminder.classList.remove('show');
+      announce(totalSeconds ? `Timer reset to ${fmt(totalSeconds)}.` : 'Timer reset.');
+    });
+
+    function startTimer() {
+      running = true;
+      startBtn.textContent = 'Pause';
+      statusLabel.textContent = 'focusing…';
+      announce('Focus session started.');
+
+      // Show consequence reminder
+      const c = consequenceInput.value.trim();
+      if (c) {
+        remindText.textContent = c;
+        consequenceReminder.classList.add('show');
+      }
+
+      timerInterval = setInterval(tick, 1000);
+    }
+
+    function pauseTimer() {
+      running = false;
+      clearInterval(timerInterval);
+      startBtn.textContent = 'Resume';
+      statusLabel.textContent = 'paused';
+      announce(`Timer paused at ${fmt(remainingSeconds)}.`);
+    }
+
+    function tick() {
+      if (remainingSeconds <= 0) {
+        finish();
+        return;
+      }
+      remainingSeconds--;
+      display.textContent = fmt(remainingSeconds);
+
+      // Progress ring drains from full (0 offset) to empty (full circumference).
+      const pct = remainingSeconds / totalSeconds;
+      ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+
+      if (remainingSeconds % 60 === 0 || remainingSeconds <= 10) {
+        announce(`${fmt(remainingSeconds)} remaining.`);
+      }
+
+      // Colour cues
+      if (pct <= 0.1) {
+        ring.classList.add('danger');
+        ring.classList.remove('warning');
+      } else if (pct <= 0.25) {
+        ring.classList.add('warning');
+        ring.classList.remove('danger');
+      }
+    }
+
+    function finish() {
+      clearInterval(timerInterval);
+      running = false;
+      remainingSeconds = 0;
+      display.textContent = '00:00';
+      statusLabel.textContent = 'done!';
+      startBtn.textContent = 'Start';
+      startBtn.disabled = true;
+      finishedBanner.classList.add('show');
+      consequenceReminder.classList.remove('show');
+      ring.style.strokeDashoffset = CIRCUMFERENCE;
+
+      // Generate three short tones so no external audio asset is required.
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 0.25, 0.5].forEach(delay => {
+          const osc  = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.value = 880;
+          gain.gain.setValueAtTime(0.4, ctx.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.6);
+          osc.start(ctx.currentTime + delay);
+          osc.stop(ctx.currentTime + delay + 0.7);
+        });
+        setTimeout(() => {
+          ctx.close().catch(() => {});
+        }, 1300);
+      } catch(e) {}
+
+      announce("Time is up.");
+    }
+  </script>
+</body>
+</html>
