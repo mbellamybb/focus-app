@@ -14,16 +14,22 @@ Focus App is a lightweight, single-file focus timer designed to run in any moder
 
 ## Run Locally
 
-Open index.html in your browser.
+1. Clone or download this repository.
+2. Open index.html in your browser.
 
-## Publish
+## Deploy
 
-If this project lives under the parent GitHub Repository folder, you can publish with:
+### GitHub Pages
 
-```bash
-./publish-project.sh "Focus App"
-```
+1. Push this repository to GitHub.
+2. In GitHub, go to Settings > Pages.
+3. Set Source to Deploy from a branch.
+4. Select main and /(root), then save.
 
-## Notes
+## Privacy
 
-Development notes are kept in NOTES.md for local use and are intentionally excluded from git tracking.
+This app runs entirely in the browser and does not send data to external services.
+
+## Local-only files
+
+Personal project notes (NOTES.md) are intentionally excluded from git tracking.
